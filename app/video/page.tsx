@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Clapperboard, Film, Plus } from "lucide-react";
 import { useCRM, useMe } from "@/lib/store";
 import { can } from "@/lib/permissions";
@@ -20,8 +20,16 @@ export default function VideoProjectsPage() {
   const router = useRouter();
   const videos = useCRM((s) => s.videos);
   const clients = useCRM((s) => s.clients);
-  const usedMin = useCRM((s) => s.organization.usage.videoMinutes);
-  const limitMin = useCRM((s) => s.organization.limits.videoMinutes);
+  // This month's metered draft minutes and the plan allowance, from the account (the same figures as Settings → Plan & usage).
+  const [minutes, setMinutes] = useState<{ used: number; limit: number }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/tenant", { cache: "no-store", signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("unavailable"))))
+      .then((summary) => setMinutes({ used: summary.usage.videoMinutes, limit: summary.limits.videoMinutes }))
+      .catch(() => { /* The tile shows a dash when usage cannot be read. */ });
+    return () => controller.abort();
+  }, []);
   const writable = can(me.role, "video", "write") && me.role !== "client";
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string>("All");
@@ -65,7 +73,7 @@ export default function VideoProjectsPage() {
         <Card className="p-3"><p className="text-xs text-fg-3">In review</p><p className="text-xl font-semibold tabular-nums mt-1">{stats.review}</p></Card>
         <Card className="p-3"><p className="text-xs text-fg-3">Exported</p><p className="text-xl font-semibold tabular-nums mt-1">{stats.exported}</p></Card>
         <Card className="p-3"><p className="text-xs text-fg-3">Versions</p><p className="text-xl font-semibold tabular-nums mt-1">{stats.versions}</p></Card>
-        <Card className="p-3 col-span-2 lg:col-span-1"><p className="text-xs text-fg-3">Video minutes used</p><p className="text-xl font-semibold tabular-nums mt-1">{usedMin}<span className="text-xs text-fg-3 font-normal"> / {limitMin === -1 ? "∞" : limitMin}</span></p></Card>
+        <Card className="p-3 col-span-2 lg:col-span-1"><p className="text-xs text-fg-3">Draft minutes this month</p><p className="text-xl font-semibold tabular-nums mt-1">{minutes ? minutes.used : "—"}{minutes && <span className="text-xs text-fg-3 font-normal"> / {minutes.limit === -1 ? "∞" : minutes.limit}</span>}</p></Card>
       </div>
 
       <Card>

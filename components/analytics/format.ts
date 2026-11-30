@@ -9,20 +9,3 @@ export function fmtVal(k: MetricKey, v: number, short = false) {
   if (kind === "x") return `${v.toFixed(2)}x`;
   return short ? compact(v) : Math.round(v).toLocaleString("en-IN");
 }
-
-export function readLocal<T>(key: string, fallback: T): T {
-  try {
-    if (typeof window === "undefined") return fallback;
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-export function writeLocal(key: string, v: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(v));
-  } catch {
-    /* storage blocked — views stay in memory */
-  }
-}

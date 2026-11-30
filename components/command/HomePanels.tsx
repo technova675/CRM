@@ -62,7 +62,8 @@ export function HomePanels({ onAsk }: { onAsk: (q: string) => void }) {
   const pendingApprovals = state.approvals.filter((a) => a.status === "pending").length;
   const running = state.aiTasks.filter((t) => t.status === "running" || t.status === "queued").length;
   const awaiting = state.aiTasks.filter((t) => t.status === "awaiting_approval").length;
-  const autos = state.automations.filter((a) => a.enabled);
+  // Workflows built in Automation Builder and saved to the account, with the runs each has recorded.
+  const autos = state.marketingAutomations.filter((workflow) => workflow.enabled);
   const aiTasksOpen = state.tasks.filter((t) => t.createdBy !== "human" && t.status !== "Done").length;
   const p = snap.perf;
 
@@ -176,7 +177,7 @@ export function HomePanels({ onAsk }: { onAsk: (q: string) => void }) {
             <p className="text-[11px] text-fg-3">Active automations</p>
             <p className="text-[15px] font-semibold tabular-nums">
               {autos.length}
-              <span className="ml-1 text-[11px] font-normal text-fg-3">{autos.reduce((a, x) => a + x.runs, 0)} runs</span>
+              <span className="ml-1 text-[11px] font-normal text-fg-3">{autos.reduce((total, workflow) => total + workflow.history.length, 0)} runs</span>
             </p>
           </Link>
           <Link href="/tasks" className="rounded-lg border border-border px-2.5 py-2 hover:bg-surface-2">

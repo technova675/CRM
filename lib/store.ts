@@ -125,6 +125,7 @@ export interface CRMState extends SeedData {
   analyticsFeeds:import("./domain/analyticsEngine").AnalyticsFeed[];
   timeEntries:import("./domain/teamTime").TimeEntry[];
   marketingAutomations:import("./domain/marketingAutomation").MarketingWorkflow[];
+  analyticsViews: import("./types").SavedExploreView[];
   currentUserId: string;
   settings: Settings;
   reports: GeneratedReport[];
@@ -136,7 +137,6 @@ export interface CRMState extends SeedData {
   notify: (n: Omit<Notification, "id" | "at" | "read">) => void;
   accountNotifications: Notification[];
   markNotificationsRead: (ids?: string[]) => void;
-  resetDemo: () => void;
 
   // Leads
   /** `research: false` when the caller runs research itself, so the lead is not researched twice. */
@@ -330,7 +330,7 @@ export const useCRM = create<CRMState>()(
 
       return {
         ...buildSeed(),
-        timeEntries:[],analyticsFeeds:[],marketingAutomations:[],
+        timeEntries:[],analyticsFeeds:[],marketingAutomations:[],analyticsViews:[],
         currentUserId: "u_admin",
         settings: DEFAULT_SETTINGS,
         reports: [],
@@ -346,11 +346,6 @@ export const useCRM = create<CRMState>()(
           notifications: s.notifications.map((n) => !ids || ids.includes(n.id) ? {...n,read:true} : n),
           settings: {...s.settings,readNotificationIds:[...new Set([...(ids ?? s.accountNotifications.map(n=>n.id)),...s.settings.readNotificationIds])].slice(0,300)},
         })),
-        resetDemo: () => set((state) => {
-          const cloud = /^[a-f0-9-]{36}$/i.test(state.currentUserId);
-          return { ...buildSeed(), settings: cloud ? { ...DEFAULT_SETTINGS, leadCustomFields: state.settings.leadCustomFields } : DEFAULT_SETTINGS, reports: [], currentUserId: cloud ? state.currentUserId : "u_admin",
-            ...(cloud ? Object.fromEntries(["leads","deals","conversations","messages","activities","team","savedViews"].map(key => [key,state[key as "leads"]])) : {}) };
-        }),
 
         // ---------------- Leads ----------------
         addLead: (input, options) => {

@@ -1164,6 +1164,15 @@ export interface CommandMessage {
   steps?: string[]; // what the agent did (find clients → pull data → analyze …)
   recommendationIds?: ID[];
 }
+/** A saved Analytics Explorer filter preset. */
+export interface SavedExploreView {
+  id: ID;
+  name: string;
+  dimension: import("./ai/analytics").Dimension;
+  metric: import("./ai/analytics").MetricKey;
+  days: "7" | "30" | "60";
+  compare: boolean;
+}
 export interface CommandThread {
   id: ID;
   title: string;

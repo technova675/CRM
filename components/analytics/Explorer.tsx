@@ -10,18 +10,10 @@ import { Bars, Lines } from "@/components/charts";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, Segmented, Select, Table, Td, Th, Toggle } from "@/components/ui";
 import { toast } from "@/components/shell/toast";
 import { DeltaText } from "@/components/performance/shared";
-import { fmtVal, readLocal, writeLocal } from "./format";
+import { fmtVal } from "./format";
+import type { SavedExploreView } from "@/lib/types";
 
-type Days = "7" | "30" | "60";
-interface SavedExploreView {
-  id: string;
-  name: string;
-  dimension: Dimension;
-  metric: MetricKey;
-  days: Days;
-  compare: boolean;
-}
-const VIEWS_KEY = "adbibe.analytics.views.v1";
+type Days = SavedExploreView["days"];
 const TABLE_COLS: MetricKey[] = ["spend", "impressions", "clicks", "ctr", "cpc", "cpm", "leads", "conversions", "cvr", "cpa", "revenue", "roas"];
 
 export function Explorer({ clientId }: { clientId: string }) {
@@ -32,7 +24,9 @@ export function Explorer({ clientId }: { clientId: string }) {
   const [metric, setMetric] = useState<MetricKey>("cpa");
   const [days, setDays] = useState<Days>("30");
   const [compare, setCompare] = useState(true);
-  const [views, setViews] = useState<SavedExploreView[]>(() => readLocal<SavedExploreView[]>(VIEWS_KEY, []));
+  // Saved with the workspace, so the same views appear on every device.
+  const views = useCRM((s) => s.analyticsViews);
+  const setViews = (next: SavedExploreView[]) => useCRM.setState({ analyticsViews: next });
   const [saving, setSaving] = useState(false);
   const [viewName, setViewName] = useState("");
 
@@ -55,18 +49,12 @@ export function Explorer({ clientId }: { clientId: string }) {
 
   const saveView = () => {
     const v: SavedExploreView = { id: uid("sv"), name: viewName.trim() || `${dimension} × ${def.label} · ${effDays}d`, dimension, metric, days, compare };
-    const next = [v, ...views].slice(0, 12);
-    setViews(next);
-    writeLocal(VIEWS_KEY, next);
+    setViews([v, ...views].slice(0, 12));
     setSaving(false);
     setViewName("");
     toast("View saved", v.name);
   };
-  const removeView = (id: string) => {
-    const next = views.filter((v) => v.id !== id);
-    setViews(next);
-    writeLocal(VIEWS_KEY, next);
-  };
+  const removeView = (id: string) => setViews(views.filter((v) => v.id !== id));
   const applyView = (v: SavedExploreView) => {
     setDimension(v.dimension);
     setMetric(v.metric);

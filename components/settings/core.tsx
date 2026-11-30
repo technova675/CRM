@@ -6,7 +6,7 @@ import { Download, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useCRM } from "@/lib/store";
 import { SERVICES } from "@/lib/types";
 import { cn, downloadFile, fmtDate } from "@/lib/utils";
-import { Button, Card, CardHeader, Field, Input, Modal, Select, Table, Td, Th, Toggle } from "@/components/ui";
+import { Button, Card, CardHeader, Field, Input, Select, Table, Td, Th, Toggle } from "@/components/ui";
 import { toast } from "@/components/shell/toast";
 
 export function General() {
@@ -193,8 +193,6 @@ export function Suppression() {
 }
 
 export function DataSection() {
-  const resetDemo = useCRM((s) => s.resetDemo);
-  const [confirm, setConfirm] = useState(false);
   const exportAll = () => {
     const s = useCRM.getState();
     const data: Record<string, unknown> = {};
@@ -202,6 +200,7 @@ export function DataSection() {
     downloadFile(`adbibe-crm-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), "application/json");
     toast("Export downloaded");
   };
+  // There is deliberately no "reset" here: this workspace is saved to the account, so replacing it with sample records would overwrite real client data.
   return (
     <Card className="space-y-4 p-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -213,40 +212,6 @@ export function DataSection() {
           Export JSON
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-        <div className="flex-1">
-          <p className="text-[13px] font-medium text-danger">Reset demo data</p>
-          <p className="text-xs text-fg-3">Replaces all local data with a fresh sample dataset. This cannot be undone.</p>
-        </div>
-        <Button variant="danger" icon={<RotateCcw className="size-3.5" />} onClick={() => setConfirm(true)}>
-          Reset
-        </Button>
-      </div>
-      {confirm && (
-        <Modal
-          open
-          size="sm"
-          onClose={() => setConfirm(false)}
-          title="Reset all data?"
-          footer={
-            <>
-              <Button onClick={() => setConfirm(false)}>Cancel</Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  resetDemo();
-                  setConfirm(false);
-                  toast("Demo data reset");
-                }}
-              >
-                Yes, reset
-              </Button>
-            </>
-          }
-        >
-          <p className="text-[13px] text-fg-2">All leads, deals, clients, tasks and settings in this browser will be replaced.</p>
-        </Modal>
-      )}
     </Card>
   );
 }

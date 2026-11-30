@@ -23,6 +23,14 @@ export interface CRMLibrary extends OnboardingLibrary {
   integrationRuns?: import("./integrationRuns").IntegrationRun[];
   notificationPrefs?: import("../types").NotificationPrefs;
   readNotificationIds?: string[];
+  /** Absent in libraries saved before these were synced from the browser (see browserData.ts). */
+  videos?: import("../types").VideoProject[];
+  threads?: import("../types").CommandThread[];
+  aiTasks?: import("../types").AITask[];
+  notifications?: import("../types").Notification[];
+  analyticsViews?: import("../types").SavedExploreView[];
+  scoringCriteria?: import("../types").ScoringCriterion[];
+  qualifyThreshold?: number;
   permissionOverrides: import("../permissions").PermissionOverrides;
   expenses: import("../types").Expense[];
   timeEntries: import("./teamTime").TimeEntry[];
