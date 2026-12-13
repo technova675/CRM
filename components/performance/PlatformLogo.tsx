@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { MonitorPlay, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Official platform marks from public/integrations, used only to identify where results come from.
@@ -8,6 +7,8 @@ const LOGOS: Record<string, string> = {
   "Google Ads": "/integrations/google-ads.png", Google: "/integrations/google-ads.png",
   "LinkedIn Ads": "/integrations/linkedin.svg", LinkedIn: "/integrations/linkedin.svg",
 };
+// Icons supplied for channels that have no single brand.
+const ICONS: Record<string, string> = { Programmatic: "/integrations/programmatic.png", "Retail Media": "/integrations/retail-media.png" };
 // ChatGPT/OpenAI Blossom, unaltered from OpenAI's official logo pack (openai.com/brand); black for light theme, white for dark.
 // OpenAI's marks belong to OpenAI and are shown only to label ChatGPT Ads data.
 
@@ -22,7 +23,9 @@ export function PlatformLogo({ platform, size = 20, className }: { platform: str
   }
   const src = LOGOS[platform];
   if (src) return <Image src={src} alt="" width={size} height={size} className={cn("shrink-0 object-contain", className)} style={{ width: size, height: size }} />;
-  // Programmatic and retail media have no single brand, so they get a neutral icon.
-  const Icon = /retail/i.test(platform) ? ShoppingBag : MonitorPlay;
-  return <span className={cn("grid shrink-0 place-items-center rounded-md bg-surface-2 text-fg-3", className)} style={{ width: size, height: size }} aria-hidden="true"><Icon style={{ width: size * 0.65, height: size * 0.65 }} /></span>;
+  const icon = ICONS[platform];
+  if (icon) return <span className={cn("inline-flex shrink-0 items-center justify-center rounded-[4px] dark:bg-white", className)} style={{ width: size, height: size }}>
+    <Image src={icon} alt="" width={size} height={size} className="object-contain" style={{ width: size - 2, height: size - 2 }} />
+  </span>;
+  return null;
 }
