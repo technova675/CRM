@@ -3,11 +3,15 @@ import { authClient, sessionIdentity, sameOrigin } from "@/lib/auth/server";
 import { AuthenticationRequiredError, safeReturnPath } from "@/lib/auth/identity";
 import { dbError } from "@/lib/db";
 import { requestOrigin } from "@/lib/auth/origin";
+import { userTools } from "@/lib/auth/toolAccessServer";
 
 export async function GET(req: Request) {
   try {
     const user = await sessionIdentity(req);
-    return Response.json({ user: { id: user.userId, email: user.email, kind: user.staffOwner ? "staff" : "agency" } }, { headers: { "Cache-Control": "private, no-store" } });
+    // Tools a platform admin granted ("all" = every tool). The menu follows it; the proxy enforces it on the
+    // server, so if the lookup fails the menu shows everything and the server still refuses closed tools.
+    const tools = user.staffOwner ? "all" : await userTools(user.userId).then((grant) => grant ?? "all", () => "all");
+    return Response.json({ user: { id: user.userId, email: user.email, kind: user.staffOwner ? "staff" : "agency", tools } }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof AuthenticationRequiredError) return Response.json({ user: null }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
     return dbError(error);

@@ -90,7 +90,13 @@ export const accessFor = (role: Role, m: Module): Access => overrides[role]?.[m]
 // Back-compat alias for pages that read the matrix directly.
 export const PERMISSIONS = DEFAULT_PERMISSIONS;
 
+// Tools a platform admin granted this account (null = every tool). It applies on top of roles, including the
+// workspace owner's admin role: a tool the account was not given is closed for everyone in that workspace.
+let toolModules: Set<Module> | null = null;
+export const setToolModules = (modules: Set<Module> | null) => { toolModules = modules; };
+
 export const can = (role: Role, m: Module, need: "read" | "write" = "read") => {
+  if (toolModules && m !== "dashboard" && !toolModules.has(m)) return false;
   if (role === "admin") return true; // admins can never lock themselves out
   const a = accessFor(role, m);
   if (a === "none") return false;

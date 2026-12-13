@@ -3,11 +3,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requestOrigin } from "@/lib/auth/origin";
 import { staffOwner } from "@/lib/auth/staffIdentity";
 import { resilientFetch } from "@/lib/auth/resilientFetch";
+import { userTools } from "@/lib/auth/toolAccessServer";
+import { canUseTool, toolForPath } from "@/lib/domain/toolAccess";
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   // Legal pages are public: Google's OAuth review and signed-out visitors must be able to read them.
-  if (path === "/privacy" || path === "/terms" || path === "/staff/join" || path === "/api/staff/join" || path === "/api/workspace/summary" || path === "/login" || path.startsWith("/auth/") || path === "/api/auth" || path === "/api/outreach/webhook" || path === "/api/automations/tick" || path === "/api/automations/cron") return NextResponse.next();
+  if (path === "/privacy" || path === "/terms" || path === "/admin/login" || path === "/staff/join" || path === "/api/staff/join" || path === "/api/workspace/summary" || path === "/login" || path.startsWith("/auth/") || path === "/api/auth" || path === "/api/outreach/webhook" || path === "/api/automations/tick" || path === "/api/automations/cron") return NextResponse.next();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return new NextResponse("Supabase authentication is not configured.", { status: 503 });
@@ -30,7 +32,7 @@ export async function proxy(req: NextRequest) {
     if (error || !data?.claims?.sub || data.claims.role !== "authenticated") {
       const denied = path.startsWith("/api/")
         ? NextResponse.json({ error: "Sign in to continue.", code: "auth_required" }, { status: 401 })
-        : NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(path + req.nextUrl.search)}`, requestOrigin(req)));
+        : NextResponse.redirect(new URL(path === "/admin" || path.startsWith("/admin/") ? "/admin/login" : `/login?next=${encodeURIComponent(path + req.nextUrl.search)}`, requestOrigin(req)));
       response.cookies.getAll().forEach((cookie) => denied.cookies.set(cookie));
       denied.headers.set("Cache-Control", "private, no-store");
       return denied;
@@ -46,6 +48,19 @@ export async function proxy(req: NextRequest) {
       response.cookies.getAll().forEach(cookie=>denied.cookies.set(cookie));
       denied.headers.set("Cache-Control","private, no-store");
       return denied;
+    }
+    // Tools a platform admin has not granted this account are closed on the server too, not only hidden.
+    const tool = staff ? null : toolForPath(path);
+    if (tool) {
+      const grant = await userTools(data.claims.sub);
+      if (!canUseTool(grant, tool)) {
+        const denied = path.startsWith("/api/")
+          ? NextResponse.json({ error: "Your account does not have access to this tool. Ask your admin.", code: "tool_access" }, { status: 403 })
+          : NextResponse.redirect(new URL(`/dashboard?locked=${encodeURIComponent(tool)}`, requestOrigin(req)));
+        response.cookies.getAll().forEach(cookie => denied.cookies.set(cookie));
+        denied.headers.set("Cache-Control", "private, no-store");
+        return denied;
+      }
     }
   } catch { return NextResponse.json({ error: "Could not verify your session. Please retry." }, { status: 503 }); }
   response.headers.set("Cache-Control", "private, no-store");

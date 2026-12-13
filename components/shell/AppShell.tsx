@@ -17,6 +17,7 @@ import { CommandPalette } from "./CommandPalette";
 import { deadlineItems } from "@/lib/domain/projectTasks";
 import { useDeadlineToday } from "@/components/tasks/useDeadlineToday";
 import { AssistantPanel } from "./AssistantPanel";
+import { canUseTool, toolForPath, toolLabel, type ToolGrant } from "@/lib/domain/toolAccess";
 import { usePageTour } from "@/components/tour/useTour";
 
 function useTheme() {
@@ -56,6 +57,7 @@ function Logo() {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   const me = useMe();
+  const grant = useToolGrant();
   // Re-render when an admin edits the permission matrix.
   usePermissionOverrides();
   // Selectors return primitives: zustand v5 re-renders forever on fresh objects.
@@ -86,7 +88,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Logo />
       <div className="flex flex-col gap-3">
         {NAV_GROUPS.map(group=>{
-          const items=NAV.filter(item=>item.group===group&&can(me.role,item.module)&&
+          const items=NAV.filter(item=>item.group===group&&can(me.role,item.module)&&canUseTool(grant,toolForPath(item.href))&&
             (item.href!=="/knowledge"||(!isClient&&can(me.role,"clients"))));
           if(!items.length)return null;
           // Every section is listed in full; nothing is tucked behind "More tools".
@@ -244,12 +246,28 @@ function usePermissionOverrides() {
   return o;
 }
 
+// Tools a platform admin granted this account (null = every tool).
+function useToolGrant(): ToolGrant {
+  const tools = useAuth().user?.tools;
+  return !tools || tools === "all" ? null : tools;
+}
+
 function AccessGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   const me = useMe();
   const mod = moduleFromPath(path);
+  const grant = useToolGrant();
+  const tool = toolForPath(path);
   const overrides = usePermissionOverrides();
-  const allowed = useMemo(() => can(me.role, mod), [me.role, mod, overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allowed = useMemo(() => can(me.role, mod), [me.role, mod, overrides, grant]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!canUseTool(grant, tool)) return (
+    <EmptyState
+      icon={<Lock className="size-5" />}
+      title={`${toolLabel(tool!)} isn't enabled for your account`}
+      description="Your admin chooses which tools each account can use. Ask them to turn this one on."
+      action={<Button href="/dashboard">Back to dashboard</Button>}
+    />
+  );
   if (allowed) return <>{children}</>;
   return (
     <EmptyState

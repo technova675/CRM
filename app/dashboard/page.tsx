@@ -16,6 +16,7 @@ import { aggregateMetrics, AreaTrend, Bars, Donut, Legend, totals } from "@/comp
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { dashboardChange,dashboardDay,dashboardMetrics } from "@/lib/domain/dashboardOverview";
 import { campaignMediaRows,mediaTotals } from "@/lib/domain/performance";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type Section = "sales" | "clients" | "marketing" | "operations" | "finance";
 const SECTIONS: { value: Section; label: string; icon: ReactNode }[] = [
@@ -38,6 +39,9 @@ const sectionsFor = (role: Role) =>
     const r = SECTION_ROLES[s.value];
     if (s.value === "marketing" && !can(role,"campaigns") && !can(role,"performance")) return false;
     if (s.value === "finance" && !can(role, "payments", "read")) return false;
+    if (s.value === "sales" && !can(role, "leads") && !can(role, "pipeline")) return false;
+    if (s.value === "clients" && !can(role, "clients")) return false;
+    if (s.value === "operations" && !can(role, "tasks")) return false;
     return r === "all" || r.includes(role);
   });
 
@@ -64,13 +68,20 @@ export default function DashboardPage() {
 function AgencyDashboard() {
   const me = useMe();
   const allowed = sectionsFor(me.role);
+  const tools = useAuth().user?.tools;
+  // A new account the admin has not given any tools yet: explain the empty dashboard.
+  const onlyDashboard = Array.isArray(tools) && tools.every((key) => key === "dashboard");
   const [days,setDays]=useState(30);
   const [section, setSection] = useState<Section>(allowed[0]?.value ?? "operations");
   const current = allowed.some((s) => s.value === section) ? section : allowed[0]?.value ?? "operations";
   return (
     <div className="min-w-0 space-y-6">
       <DashboardOverview days={days} onDaysChange={setDays} />
-      <div className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      {onlyDashboard && <div className="rounded-2xl border border-border bg-surface p-5" role="status">
+        <h2 className="text-lg font-semibold tracking-tight">Your account is ready</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-fg-2">Your admin hasn&apos;t turned on any tools for your account yet. Once they do, tools such as Social, AI Video or Leads appear in the menu, and this dashboard shows their figures.</p>
+      </div>}
+      {allowed.length > 0 && <div className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
         <h2 className="mb-2 text-lg font-semibold tracking-tight">Workspace details</h2>
         <div className="mb-4 [&_button]:min-h-11"><Tabs value={current} onChange={setSection} tabs={allowed.map((s) => ({ value: s.value, label: <span className="inline-flex items-center gap-1.5">{s.icon}{s.label}</span> }))} /></div>
         {current === "sales" && <SalesSection />}
@@ -78,7 +89,7 @@ function AgencyDashboard() {
         {current === "marketing" && <MarketingSection days={days} />}
         {current === "operations" && <OperationsSection />}
         {current === "finance" && <FinanceSection />}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -19,6 +19,7 @@
     "test:social": "node --import ./scripts/test-loader.mjs --test scripts/social-publishing.test.mjs scripts/social-publishers.test.mjs scripts/social-oauth.test.mjs scripts/social-studio.test.mjs",
     "test:research:integration": "node --env-file=.env.local scripts/research-integration.mjs",
     "test:crm": "node --test scripts/crm.test.mjs",
+    "test:access": "node --test scripts/tool-access.test.mjs",
     "test:crm:integration": "node --env-file=.env.local scripts/crm-integration.mjs",
     "test:usage": "node --test scripts/tenant-usage.test.mjs",
     "test:browser-data": "node --test scripts/browser-data.test.mjs",
