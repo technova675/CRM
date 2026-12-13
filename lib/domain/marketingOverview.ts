@@ -1,4 +1,4 @@
-import { columnUnit, toNumber, type ReportTable } from "./reportFiles.ts";
+import { columnUnit, headerCurrency, metaResultKind, toNumber, type ReportTable } from "./reportFiles.ts";
 import { isMissingCell } from "./reportView.ts";
 import { dashboardSheet } from "./workbookDashboard.ts";
 
@@ -33,7 +33,8 @@ export function overviewModel(table: ReportTable): OverviewModel | null {
   const measures: Partial<Record<Measure, number>> = {};
   for (const measure of Object.keys(MEASURE_PATTERNS) as Measure[]) {
     for (const pattern of MEASURE_PATTERNS[measure]) {
-      const found = numeric.find((i) => !ratioName.test(sheet.columns[i]) && pattern.test(sheet.columns[i]) && !Object.values(measures).includes(i));
+      // "Purchases conversion value" is money, not a count: only revenue may use a "value" column.
+      const found = numeric.find((i) => !ratioName.test(sheet.columns[i]) && (measure === "revenue" || !/\bvalue\b/i.test(sheet.columns[i])) && pattern.test(sheet.columns[i]) && !Object.values(measures).includes(i));
       if (found !== undefined) { measures[measure] = found; break; }
     }
   }
@@ -45,9 +46,14 @@ export function overviewModel(table: ReportTable): OverviewModel | null {
     if (campaign >= 0) break;
   }
   if (campaign < 0) campaign = sheet.category;
+  // Meta's "Results" counts whatever each campaign optimises for; its result indicator says which rows are
+  // conversions (purchases, leads...) and which are reach or views, which must not be added as conversions.
+  const indicator = measures.conversions !== undefined && /^results?$/i.test(sheet.columns[measures.conversions].trim())
+    ? sheet.columns.findIndex((name) => /^result (indicator|type)$/i.test(name.trim())) : -1;
   const rows = sheet.rows.map((row) => {
     const values: Partial<Record<Measure, number>> = {};
     for (const [measure, column] of Object.entries(measures) as [Measure, number][]) values[measure] = toNumber(row[column]) ?? 0;
+    if (indicator >= 0 && !metaResultKind(String(row[indicator] ?? ""))) values.conversions = 0;
     const dateCell = sheet.date >= 0 ? row[sheet.date] : null;
     return { campaign: campaign >= 0 && !isMissingCell(row[campaign]) ? String(row[campaign]).trim() : "All data", date: typeof dateCell === "string" ? dateCell.slice(0, 10) : null, values };
   });
@@ -56,7 +62,7 @@ export function overviewModel(table: ReportTable): OverviewModel | null {
   const costColumn = measures.cost;
   return {
     campaign, date: sheet.date, measures, rows,
-    currency: costColumn !== undefined ? columnUnit(sheet.rows, costColumn) : "",
+    currency: (costColumn !== undefined ? columnUnit(sheet.rows, costColumn) : "") || headerCurrency(sheet.columns, sheet.rows),
     bounds: dates.length ? { min: dates[0], max: dates[dates.length - 1] } : null,
   };
 }

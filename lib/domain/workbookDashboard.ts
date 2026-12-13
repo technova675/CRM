@@ -1,5 +1,5 @@
-import { aggregateValues, columnUnit, defaultAggregation, isIdentifier, isTotalLabel, toNumber, type Aggregation, type ReportTable } from "./reportFiles.ts";
-import { isMissingCell, reportView } from "./reportView.ts";
+import { aggregateValues, columnUnit, defaultAggregation, isIdentifier, isTotalLabel, metricComparisons, metricListLayout, toNumber, type Aggregation, type ReportTable } from "./reportFiles.ts";
+import { isMissingCell, isPlaceholderCell, reportView } from "./reportView.ts";
 
 export type DashboardMetric = { column: number; label: string; unit: string; mode: Aggregation; value: number; count: number; min: number; max: number };
 export function dashboardSheet(table: ReportTable) {
@@ -10,14 +10,17 @@ export function dashboardSheet(table: ReportTable) {
     let filled = 0, numeric = 0, dates = 0;
     for (const row of rows) {
       const value = row[column];
-      if (isMissingCell(value)) continue;
+      if (isPlaceholderCell(value)) continue;
       filled++;
       if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value) && Number.isFinite(Date.parse(value))) dates++;
       else if (toNumber(value) !== null) numeric++;
     }
     return !filled ? "text" : dates / filled >= .9 ? "date" : numeric / filled >= .9 ? "number" : "text";
   });
-  const metrics: DashboardMetric[] = types.flatMap((type, column) => {
+  // One metric per row: columns are periods, so totals across rows would add rupees to ratios.
+  const layout = metricListLayout(clean.columns, rows);
+  const comparison = layout ? { periods: layout.periods.map((i) => clean.columns[i]), items: metricComparisons(rows, layout) } : null;
+  const metrics: DashboardMetric[] = layout ? [] : types.flatMap((type, column) => {
     if (type !== "number") return [];
     const values = rows.map((row) => toNumber(row[column])).filter((value): value is number => value !== null);
     const unit = columnUnit(rows, column);
@@ -32,7 +35,10 @@ export function dashboardSheet(table: ReportTable) {
     const distinct = new Set(rows.map((row) => row[column]).filter((value) => !isMissingCell(value))).size;
     return { column, score: distinct < 2 ? Infinity : distinct };
   }).sort((a,b) => a.score-b.score)[0]?.column ?? -1;
-  return { ...clean, rows, metrics, types, date: dates[0] ?? -1, category,
+  // Meta exports carry "Reporting starts" (one value) next to "Day"; the column with the most distinct days is the timeline.
+  const distinctDays = (column: number) => new Set(rows.map((row) => row[column]).filter((value) => !isMissingCell(value))).size;
+  const date = dates.reduce((best, column) => best < 0 || distinctDays(column) > distinctDays(best) ? column : best, -1);
+  return { ...clean, rows, metrics, comparison, types, date, category,
     totalRows: clean.rows.length - rows.length };
 }
 export type DashboardSheet = ReturnType<typeof dashboardSheet>;

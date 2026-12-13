@@ -69,6 +69,14 @@ export function usePageTour(ready: boolean) {
     });
     activeRef.current = tour;
     tour.drive();
+    // A step can highlight a button that opens a form (such as Upload report). Once a form or drawer opens,
+    // the tour steps aside instead of covering it.
+    const watch = new MutationObserver(() => {
+      if (activeRef.current !== tour || !tour.isActive()) return watch.disconnect();
+      const opened = [...document.querySelectorAll('[role="dialog"]')].some((el) => !el.closest(".driver-popover"));
+      if (opened) { watch.disconnect(); tour.destroy(); }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
   }, [key, me.id, me.role]);
 
   useEffect(() => {

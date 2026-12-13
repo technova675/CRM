@@ -3,7 +3,7 @@
 import Papa from "papaparse";
 import readExcelFile from "read-excel-file/browser";
 import { strFromU8, unzipSync } from "fflate";
-import { fileKind, gridToTable, MAX_TABLES, type ReportFileKind, type ReportTable } from "@/lib/domain/reportFiles";
+import { applyNumberFormats, fileKind, gridToTable, MAX_TABLES, numberFormatDecimals, numberFormatUnit, type ReportFileKind, type ReportTable } from "@/lib/domain/reportFiles";
 import { worksheetIssues } from "@/lib/domain/excelDiagnostics";
 import { pdfToTables, type PdfPage } from "@/lib/domain/pdfTables";
 
@@ -33,14 +33,17 @@ export async function parseReportFile(file: File): Promise<{ kind: ReportFileKin
 async function parseExcel(file: File) {
   let parts: Record<string, Uint8Array>;
   try {
-    parts = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (entry) => /^xl\/worksheets\/[^/]+\.xml$/.test(entry.name) || entry.name === "xl/workbook.xml" || entry.name === "xl/_rels/workbook.xml.rels" });
+    parts = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (entry) => /^xl\/worksheets\/[^/]+\.xml$/.test(entry.name) || entry.name === "xl/workbook.xml" || entry.name === "xl/_rels/workbook.xml.rels" || entry.name === "xl/styles.xml" });
   } catch {
     throw new UnsupportedFileError("Could not open this Excel workbook", "It may be damaged, encrypted or password-protected. Open it in Excel and save an unprotected .xlsx copy before uploading.");
   }
   const names = sheetNames(parts);
+  const styleUnits = cellStyleUnits(parts);
+  const formats = new Map<string, { row: number; col: number; raw: number; unit: string; decimals: number | null }[]>();
   const issues = Object.entries(parts).filter(([path]) => path.startsWith("xl/worksheets/")).flatMap(([path, bytes]) => {
     const doc = new DOMParser().parseFromString(strFromU8(bytes), "application/xml");
     if (doc.getElementsByTagName("parsererror").length) throw new UnsupportedFileError("Could not read worksheet XML", `The worksheet ${path} is damaged. Open the original in Excel and save a new .xlsx copy.`);
+    formats.set(names.get(path) ?? path, formattedCells(doc, styleUnits));
     return worksheetIssues(names.get(path) ?? path.replace(/^.*\//, ""), Array.from(doc.getElementsByTagNameNS("*", "c")).map((cell) => {
       const type = cell.getAttribute("t");
       const saved = cell.getElementsByTagNameNS("*", "v")[0];
@@ -61,7 +64,38 @@ async function parseExcel(file: File) {
     throw new UnsupportedFileError("Could not read this Excel file", "It may be damaged or password-protected. Re-save it as .xlsx and try again.");
   }
   if (!sheets.some((sheet) => sheet.data.some((row) => row.some((value) => value != null && String(value).trim() !== "")))) throw new UnsupportedFileError("No readable worksheet values found", "The workbook is empty or contains only visual objects. This importer reads worksheet cells, not text inside images or charts. Nothing has been imported.");
-  return { tables: sheets.map((s) => gridToTable(s.sheet, s.data) ?? { name: s.sheet, columns: ["Column 1"], rows: [], rawRows: [], headerRow: null }), warnings };
+  return { tables: sheets.map((s) => gridToTable(s.sheet, applyNumberFormats(s.data, formats.get(s.sheet) ?? [])) ?? { name: s.sheet, columns: ["Column 1"], rows: [], rawRows: [], headerRow: null }), warnings };
+}
+
+/** Style index → "%" or a currency symbol, from the workbook's cell formats; styles without a unit are left out. */
+function cellStyleUnits(parts: Record<string, Uint8Array>) {
+  const units = new Map<number, { unit: string; decimals: number | null }>();
+  if (!parts["xl/styles.xml"]) return units;
+  const doc = new DOMParser().parseFromString(strFromU8(parts["xl/styles.xml"]), "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) return units;
+  const codes = new Map(Array.from(doc.getElementsByTagNameNS("*", "numFmt")).map((fmt) => [Number(fmt.getAttribute("numFmtId")), fmt.getAttribute("formatCode") ?? ""]));
+  const cellXfs = doc.getElementsByTagNameNS("*", "cellXfs")[0];
+  Array.from(cellXfs?.getElementsByTagNameNS("*", "xf") ?? []).forEach((xf, index) => {
+    const id = Number(xf.getAttribute("numFmtId") ?? 0);
+    const unit = numberFormatUnit(id, codes.get(id));
+    if (unit) units.set(index, { unit, decimals: numberFormatDecimals(id, codes.get(id)) });
+  });
+  return units;
+}
+
+/** Numeric cells whose style carries a unit, with their zero-based position and saved value. */
+function formattedCells(doc: Document, units: Map<number, { unit: string; decimals: number | null }>) {
+  if (!units.size) return [];
+  return Array.from(doc.getElementsByTagNameNS("*", "c")).flatMap((cell) => {
+    const style = units.get(Number(cell.getAttribute("s") ?? -1));
+    const type = cell.getAttribute("t");
+    const saved = cell.getElementsByTagNameNS("*", "v")[0]?.textContent;
+    const match = /^([A-Z]+)(\d+)$/.exec(cell.getAttribute("r") ?? "");
+    if (!style || (type && type !== "n") || !saved || !match) return [];
+    const col = [...match[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+    const raw = Number(saved);
+    return Number.isFinite(raw) ? [{ row: Number(match[2]) - 1, col, raw, ...style }] : [];
+  });
 }
 
 /** Worksheet part path → the sheet name people see on the tab, from the workbook and its relationships. */

@@ -24,7 +24,7 @@
     "test:browser-data": "node --test scripts/browser-data.test.mjs",
     "test:browser-data:integration": "node --env-file=.env.local scripts/browser-data-integration.mjs",
     "test:devices:integration": "node --env-file=.env.local scripts/multi-device-integration.mjs",
-    "test:reports": "node --test scripts/reports.test.mjs scripts/supabase-reports.test.mjs scripts/supabase-schema.test.mjs scripts/report-r2.test.mjs scripts/pdf-tables.test.mjs scripts/marketing-overview.test.mjs",
+    "test:reports": "node --test scripts/reports.test.mjs scripts/supabase-reports.test.mjs scripts/supabase-schema.test.mjs scripts/report-r2.test.mjs scripts/pdf-tables.test.mjs scripts/marketing-overview.test.mjs scripts/report-layouts.test.mjs",
     "storage:check": "node --env-file=.env.local scripts/check-report-r2.mjs",
     "storage:cleanup": "node --env-file=.env.local scripts/cleanup-report-r2.mjs",
     "test:reports:r2": "node --env-file=.env.local scripts/reports-r2-integration.mjs",

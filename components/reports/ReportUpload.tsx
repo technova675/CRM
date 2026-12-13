@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
-import { ACCEPTED_EXTENSIONS, detectCompany, gridToTable, type ReportFileKind, type ReportTable } from "@/lib/domain/reportFiles";
+import { ACCEPTED_EXTENSIONS, detectCompany, gridToTable, guessCompany, type ReportFileKind, type ReportTable } from "@/lib/domain/reportFiles";
 import { Badge, Button, Input, Modal, Select, Table, Td, Th } from "@/components/ui";
 import { toast } from "@/components/shell/toast";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export const KIND_LABEL: Record<ReportFileKind, string> = { excel: "Excel", csv:
 export function ReportUploadModal({ onClose, companies, defaultCompany, uploadedBy, onSaved }: { onClose: () => void; companies: string[]; defaultCompany?: string; uploadedBy: string; onSaved: (fileId: string) => void }) {
   const [companyName, setCompanyName] = useState(defaultCompany ?? "");
   const clients = useCRM((s) => s.clients);
-  const clientNames = useMemo(() => clients.map((c) => c.company), [clients]);
+  const clientNames = useMemo(() => [...new Set([...clients.map((c) => c.company), ...companies])], [clients, companies]);
   const [file, setFile] = useState<{ name: string; size: number; kind: ReportFileKind; tables: ReportTable[]; originalFile: File; warnings: string[] } | null>(null);
   const [preview, setPreview] = useState(0);
   const [reading, setReading] = useState(false);
@@ -36,10 +36,13 @@ export function ReportUploadModal({ onClose, companies, defaultCompany, uploaded
       validateUploadSize(f.size);
       const { kind, tables, warnings } = await parseReportFile(f);
       setFile({ name: f.name, size: f.size, kind, tables, originalFile: f, warnings });
-      // A company column wins; otherwise a CRM client named in the file name or the title rows above the table.
+      // A company column wins; then a known client or report company named in the file name or the title rows
+      // above the table; then, for a new account, the title cell or the first part of the file name.
       const titleText = [f.name, ...tables.flatMap((t) => (t.rawRows ?? []).slice(0, Math.max(0, t.headerRow ?? 0)).flat())].join(" ").toLowerCase();
-      const detected = detectCompany(tables) || clientNames.find((name) => name.length >= 3 && titleText.includes(name.toLowerCase())) || clientNames.find((name) => name.length >= 3 && titleText.replace(/[-_]+/g, " ").includes(name.toLowerCase().split(" ").slice(0, 2).join(" ")));
-      if (detected && !companyName.trim()) setCompanyName(detected);
+      const detected = detectCompany(tables) || clientNames.find((name) => name.length >= 3 && titleText.includes(name.toLowerCase())) || clientNames.find((name) => name.length >= 3 && titleText.replace(/[-_]+/g, " ").includes(name.toLowerCase().split(" ").slice(0, 2).join(" "))) || guessCompany(f.name, tables);
+      // The company selected on the page is only a default: a file that names another company replaces it,
+      // but a name the person typed is never overwritten.
+      if (detected && (!companyName.trim() || companyName === defaultCompany)) setCompanyName(detected);
       setPreview(0);
     } catch (e) {
       setReadError(e instanceof UnsupportedFileError ? `${e.message}. ${e.hint}` : e instanceof Error ? e.message : "The file could not be read. Nothing has been imported.");

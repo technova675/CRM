@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { campaignFacts, crmFacts, mergeAnalyticsFeed, metricValue, parseAnalyticsCsv, validateAnalyticsRows } from "../lib/domain/analyticsEngine.ts";
+import { campaignFacts, crmFacts, mergeAnalyticsFeed, metricValue, parseAnalyticsCsv, parseAnalyticsCsvReport, validateAnalyticsRows } from "../lib/domain/analyticsEngine.ts";
 
 test("blank metrics, measured zero, duplicates and mixed breakdowns", () => {
   const rows = parseAnalyticsCsv("date,ad,clicks,spend\n2026-11-10,A,0,\n2026-11-10,B,1,20");
@@ -44,4 +44,23 @@ test("CRM uses created dates and only links a lead with an unambiguous client", 
   const facts = crmFacts([lead], [first, { ...first, clientId: "other" }]);
   assert.equal(facts.find(r => r.leads === 1).clientId, "");
   assert.equal(metricValue(facts, "deals").value, 2);
+});
+
+test("Meta Results are routed by result indicator; reach never counts as conversions", () => {
+  const csv = [
+    "Day,Campaign name,Amount spent (INR),Results,Result indicator,Purchases conversion value",
+    "2026-11-01,Sales,1000,20,actions:offsite_conversion.fb_pixel_purchase,5000",
+    "2026-11-01,Awareness,500,19365,reach,",
+    "2026-11-01,Leadgen,300,12,actions:onsite_conversion.lead_grouped,Not provided",
+  ].join("\n");
+  const { rows, ignored } = parseAnalyticsCsvReport(csv);
+  const [sales, awareness, leadgen] = rows;
+  assert.equal(sales.conversions, 20);
+  assert.equal(sales.revenue, 5000);
+  assert.equal(awareness.conversions, undefined);
+  assert.equal(awareness.leads, undefined);
+  assert.equal(awareness.revenue, 0);
+  assert.equal(leadgen.leads, 12);
+  assert.equal(leadgen.conversions, undefined);
+  assert.ok(!ignored.includes("Result indicator") && !ignored.includes("Results"));
 });

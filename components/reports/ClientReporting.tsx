@@ -78,6 +78,14 @@ export function ClientReporting() {
       void perform({action:"generate",id:crypto.randomUUID(),selection:{...config,date:date||scheduledPeriod(new Date().toISOString(),frequency)},ai:submitter?.value==="ai"},"Draft saved. Review the report before approving it.");
     }
   };
+  const feedRows = analyticsFeeds?.find(f=>f.id===source)?.rows ?? [];
+  const feedRange = feedRows.length ? {min:feedRows.reduce((m,r)=>r.date<m?r.date:m,feedRows[0].date),max:feedRows.reduce((m,r)=>r.date>m?r.date:m,feedRows[0].date)} : null;
+  // The newest week or month that the feed covers completely; a partial period would understate every total.
+  const latestCovered = (() => {
+    if (!feedRange) return "";
+    const window = reportWindow(feedRange.max,frequency);
+    return window.end <= feedRange.max ? feedRange.max : new Date(Date.parse(window.start+"T00:00:00Z")-86400000).toISOString().slice(0,10);
+  })();
   const preview = reportWindow(date||scheduledPeriod(new Date().toISOString(),frequency),frequency);
 
   const download = async (id:string, format:string) => {
@@ -94,7 +102,10 @@ export function ClientReporting() {
   return <div className="min-w-0 space-y-4">
     <PageHeader title="AI Client Reporting" icon={<FileText className="size-5 text-accent-text" />} description="Create weekly and monthly client reports from measured Analytics Engine feeds."
       actions={<Button className="min-h-11" href="/reports">Uploaded reports</Button>} />
-    {!active && <Card className="space-y-3 p-4"><p>Create a client before generating a report.</p><Button href="/clients">Open Client Management</Button></Card>}
+    {!active && <Card className="space-y-3 p-4"><p className="font-medium">Client reports are written from a client&apos;s ad data, so they need a client first.</p>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-fg-2"><li>Add the client in Client Management, with the contact who should receive the PDF.</li><li>In Analytics, open Data sources and import the client&apos;s daily export from Meta Ads, Google Ads, LinkedIn Ads or Google Analytics.</li><li>Come back here to generate the report.</li></ol>
+      <p className="text-xs text-fg-3">Files saved under Uploaded reports are not used here: they are read as they are and have no daily breakdown to compare periods.</p>
+      <div className="flex flex-wrap gap-2"><Button href="/clients">Open Client Management</Button><Button variant="ghost" href="/analytics">Open Analytics</Button></div></Card>}
     {active && state?.writable && <Card>
       <CardHeader title={mode==="draft"?"Create a client report":"Schedule client reporting"} subtitle="Choose one feed, the reporting period and the client contacts." />
       <form className="space-y-4 p-4" onSubmit={submit}>
@@ -112,6 +123,8 @@ export function ClientReporting() {
             :<Field label="First delivery time (IST)" hint="Uses the prior completed week or month."><Input className="min-h-11" name="due" type="datetime-local" required /></Field>}
         </div>
         {mode==="draft" && <p className="text-sm text-fg-2">Reporting period {preview.start} to {preview.end}</p>}
+        {mode==="draft" && feedRange && (preview.start < feedRange.min || preview.end > feedRange.max) && <p className="text-sm text-amber-600 dark:text-amber-400" role="status">This feed has data from {feedRange.min} to {feedRange.max}, so this period would be {preview.start > feedRange.max || preview.end < feedRange.min ? "empty" : "only partly covered"}. Pick a date in that range{!date ? <> or <button type="button" className="underline" onClick={()=>setDate(latestCovered)}>use the latest period with data</button></> : null}.</p>}
+        {mode==="draft" && !sources.some(item=>item.id!=="crm") && <p className="text-sm text-fg-2">Only CRM leads and deals are available for this client. To report ad results, import the platform&apos;s daily export in Analytics, under Data sources.</p>}
         <fieldset key={active.id} className="space-y-2">
           <legend className="text-sm font-medium">PDF recipients</legend>
           <div className="flex flex-wrap gap-2">

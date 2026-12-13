@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Download } from "lucide-react";
-import { aggregateValues, defaultAggregation, isIdentifier, columnType, columnUnit, isTotalLabel, tableToCSV, toNumber, type Aggregation, type Cell, type ReportTable } from "@/lib/domain/reportFiles";
+import { aggregateValues, defaultAggregation, isIdentifier, columnType, columnUnit, isTotalLabel, metricListLayout, tableToCSV, toNumber, type Aggregation, type Cell, type ReportTable } from "@/lib/domain/reportFiles";
 import { AreaTrend, Bars, Donut, Lines } from "@/components/charts";
 import { Button, Card, CardHeader, SearchInput, Select, Table, Td, Th } from "@/components/ui";
 import { cn, downloadFile, fmtDate } from "@/lib/utils";
@@ -52,6 +52,8 @@ function UploadedTableView({ table, fileName, raw, dataOnly }: { table: ReportTa
 
   // Rows the app sums and charts: a "Total" row in the file would otherwise be counted twice.
   const dataRows = useMemo(() => rows.filter((r) => !r.some(isTotalLabel)), [rows]);
+  // One metric per row (spend, ROAS, leads...): a column total would add unlike units, so none is shown.
+  const metricList = useMemo(() => metricListLayout(columns, dataRows) !== null, [columns, dataRows]);
   const agg = (rs: Cell[][], i: number) => {
     const vals = rs.map((r) => toNumber(r[i] ?? null)).filter((v): v is number => v !== null);
     return aggregateValues(vals, modes[i]);
@@ -99,7 +101,7 @@ function UploadedTableView({ table, fileName, raw, dataOnly }: { table: ReportTa
   const shareAllowed = modes[yCol] === "sum" && chart != null && chart.all.every((d) => d.v >= 0) && chart.all.some((d) => d.v > 0);
   const shares = reportShares(chart?.all ?? []);
   const shareTotal = shares.reduce((n, d) => n + d.v, 0);
-  const summary = numeric;
+  const summary = metricList ? [] : numeric;
   const fmtCell = (v: Cell, i: number) => (isMissingCell(v) ? "Not provided" : typeof v === "number" ? (units[i] ? withUnit(v, units[i]!) : num(v)) : types[i] === "date" ? fmtDate(String(v)) : v);
   const clickSort = (col: number) => {
     setSort((s) => (s?.col === col ? (s.dir === 1 ? { col, dir: -1 } : null) : { col, dir: types[col] === "number" ? -1 : 1 }));
@@ -202,7 +204,7 @@ function UploadedTableView({ table, fileName, raw, dataOnly }: { table: ReportTa
             ))}
             {!visible.length && <tr><Td colSpan={Math.max(1, columns.length)} className="text-center text-xs text-fg-3">{rows.length ? "No rows match your search." : "This table has headers but no rows."}</Td></tr>}
           </tbody>
-          {numeric.length > 0 && visible.length > 1 && (
+          {numeric.length > 0 && visible.length > 1 && !metricList && (
             <tfoot>
               <tr className="font-semibold">
                 {columns.map((_, i) => (

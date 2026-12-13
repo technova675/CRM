@@ -1,6 +1,8 @@
 import Papa from "papaparse";
 import { z } from "zod";
 import { seoDate } from "./seoWorkspace.ts";
+import { metaResultKind } from "./reportFiles.ts";
+export { metaResultKind };
 import type { CRMLibrary } from "./crmLibrary";
 
 export const providers = ["Meta Ads", "Google Ads", "Google Analytics", "Search Console", "LinkedIn Ads", "Ecommerce", "Retail Media", "Quick Commerce", "Website Analytics", "Programmatic"] as const;
@@ -99,12 +101,13 @@ export function parseAnalyticsCsvReport(csv: string): { rows: AnalyticsRow[]; ig
   // Meta exports carry both a reporting range and a Day column; the day is the row's date.
   if (source.date && byKey.has("day")) source.date = byKey.get("day");
   if (!source.date) throw new Error("Add a date column (such as Date, Day or Reporting starts) so each row has a date.");
-  // Meta's "Results" counts whatever the campaign optimises for; its result indicator says when that is leads.
+  // Meta's "Results" counts whatever each campaign optimises for (reach, video views, leads, purchases...).
+  // Its result indicator says what each row's number means, so it is routed per row: leads to leads,
+  // purchases and other conversion events to conversions, and reach or engagement results to neither.
   const indicator = byKey.get("result indicator") ?? byKey.get("result type");
-  if (!source.leads && source.conversions && headerKey(source.conversions) === "results" && indicator && parsed.data.some(row => /lead/i.test(row[indicator] ?? ""))) {
-    source.leads = source.conversions; delete source.conversions;
-  }
-  const used = new Set(Object.values(source));
+  const resultsColumn = source.conversions && headerKey(source.conversions) === "results" && indicator ? source.conversions : undefined;
+  if (resultsColumn) delete source.conversions;
+  const used = new Set([...Object.values(source), ...(resultsColumn ? [resultsColumn, indicator] : [])]);
   const ignored = headers.filter(header => !used.has(header));
   const rows: AnalyticsRow[] = [];
   let skipped = 0;
@@ -119,6 +122,14 @@ export function parseAnalyticsCsvReport(csv: string): { rows: AnalyticsRow[]; ig
       if (!cell || /^-+$/.test(cell)) continue;
       input[field] = (detailKeys as readonly string[]).includes(field) ? cell : exportNumber(cell);
       if (input[field] === undefined) delete input[field];
+    }
+    if (resultsColumn && indicator) {
+      const kind = metaResultKind(raw[indicator] ?? "");
+      const value = exportNumber(raw[resultsColumn]?.trim() ?? "");
+      if (kind && value !== undefined && input[kind] === undefined) input[kind] = value;
+      // Meta leaves the purchase value blank on campaigns that do not optimise for purchases: that is no
+      // attributed revenue, so blended ROAS covers all spend instead of only purchase campaigns.
+      if (source.revenue && kind !== "conversions" && input.revenue === undefined && typeof input.spend === "number") input.revenue = 0;
     }
     const result = analyticsRow.safeParse(input);
     if (!result.success) throw new Error("Row " + (index + 2) + ": check the date and use plain non-negative numbers for metrics.");

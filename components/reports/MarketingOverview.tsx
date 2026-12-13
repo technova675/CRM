@@ -145,7 +145,7 @@ export function MarketingOverview({ file, models, children }: { file: ReportFile
         {multi && <div className="min-w-0 space-y-4"><div><h3 className="text-base font-semibold">Top Campaigns</h3><p className="mb-2 text-[11px] text-[color:var(--mo-muted)]">by {byCost.map((c) => LABEL[c.key].toLowerCase()).join(", ")}</p><HeatTable title="" caption="Top campaigns by cost and conversions" columns={tableCols(byCost)} rows={rows(top, byCost)} /></div>
           <HeatTable title="by reach and engagement" caption="Campaigns by reach and engagement" columns={tableCols(byReach)} rows={rows(reach, byReach)} /></div>}
       </div>
-      <p className="mt-4 text-[11px] leading-5 text-[color:var(--mo-muted)]">Calculated from your file{previous ? ", with changes against the previous period of the same length" : ". No previous period is available in this file, so no changes are shown"}. Ratios such as CTR, CPC, CPM and ROAS are computed from summed totals.</p>
+      <p className="mt-4 text-[11px] leading-5 text-[color:var(--mo-muted)]">Calculated from your file{previous ? ", with changes against the previous period of the same length" : ". This sheet has no earlier dates of the same length to compare with, so no changes are shown"}. Ratios such as CTR, CPC, CPM and ROAS are computed from summed totals.</p>
     </>}
     {children && <div className="report-dark mt-6 border-t border-[color:var(--mo-line)]! pt-5">{children}</div>}
   </section>;

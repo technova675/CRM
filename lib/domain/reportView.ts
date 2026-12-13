@@ -1,6 +1,9 @@
 import type { Cell, ReportTable } from "./reportFiles.ts";
 
 export const isMissingCell = (value: Cell | undefined) => value == null || (typeof value === "string" && value.trim() === "");
+// Exports write "--", "N/A" or "Not provided" where a metric has no value. These are blanks when deciding
+// whether a column is numeric, so one campaign without revenue does not turn the whole column into text.
+export const isPlaceholderCell = (value: Cell | undefined) => isMissingCell(value) || (typeof value === "string" && /^(?:-+|—|–|n\/?a|not provided|not available|none|null)$/i.test(value.trim()));
 
 export function reportShares(data: { x: string; v: number }[]) {
   const sorted = [...data].sort((a, b) => b.v - a.v);
