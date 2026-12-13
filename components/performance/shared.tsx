@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronUp, ExternalLink, Plug, ShieldCheck, X } fro
 import { useCRM } from "@/lib/store";
 import type { Recommendation } from "@/lib/types";
 import { AGENTS } from "@/lib/ai/agents";
+import { PlatformLogo } from "./PlatformLogo";
 import { AD_PLATFORMS, PLATFORM_INTEGRATION, PLATFORM_LABEL, fmtChange, type AdPlatform, type AdSignal } from "@/lib/ai/media";
 import { cn, relTime } from "@/lib/utils";
 import { AgentChip, Badge, Button, Card, CardHeader, InsightList, StatusBadge, type Tone } from "@/components/ui";
@@ -63,7 +64,7 @@ export function PlatformStatusGrid({ adCounts }: { adCounts: Partial<Record<AdPl
           return (
             <div key={p} className="bg-surface p-3 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-medium truncate">{PLATFORM_LABEL[p]}</p>
+                <p className="flex min-w-0 items-center gap-2 text-[13px] font-medium"><PlatformLogo platform={p} size={18} /><span className="truncate">{PLATFORM_LABEL[p]}</span></p>
                 <Plug className={cn("size-3.5 shrink-0", status === "connected" ? "text-success" : status === "error" ? "text-danger" : "text-fg-3")} />
               </div>
               <div className="mt-1.5 flex items-center gap-1.5">
