@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -87,6 +88,7 @@ function LoginForm() {
       </form>
       <p className="mt-6 text-center text-sm text-fg-2">{mode === "signin" ? "New here?" : mode === "signup" ? "Already have an account?" : "Remembered it?"} <button disabled={busy} className="min-h-11 font-medium text-accent-text hover:underline" onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create an account" : "Back to sign in"}</button></p>
       {mode !== "reset" && process.env.NEXT_PUBLIC_GOOGLE_OAUTH === "true" && <Button className="mt-3 min-h-11 w-full" disabled={busy} onClick={() => void google()}>Continue with Google</Button>}
+      <p className="mt-6 text-center text-xs text-fg-3">By continuing you agree to our <Link href="/terms" className="underline hover:text-fg-2">Terms of Service</Link> and <Link href="/privacy" className="underline hover:text-fg-2">Privacy Policy</Link>.</p>
     </div></section>
   </main>;
 }
