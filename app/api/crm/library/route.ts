@@ -70,7 +70,7 @@ const schema = z.object({ revision: z.number().int().nonnegative(), operationId:
 }) });
 
 function withoutVault(data:CRMLibrary){
-  const {credentialVault,calendarLinks,socialConnections,socialPending,...visible}=data; void credentialVault; void calendarLinks; void socialConnections; void socialPending;
+  const {credentialVault,calendarLinks,googleAdsLink,metaAdsLinks,socialConnections,socialPending,...visible}=data; void credentialVault; void calendarLinks; void googleAdsLink; void metaAdsLinks; void socialConnections; void socialPending;
   return visible;
 }
 
@@ -91,6 +91,8 @@ export async function GET(req: Request) {
     delete library.aiVisibility;
     delete library.socialStudio;
     delete library.calendarLinks;
+    delete library.googleAdsLink;
+    delete library.metaAdsLinks;
     delete library.socialConnections;
     delete library.socialPending;
     delete library.indiaCommerce;
@@ -211,7 +213,7 @@ export async function PUT(req: Request) {
     // Campaign performance rows are saved only through the media API into campaign_metrics; the browser's copy is dropped here.
     const metricsTable=await campaignMetricsReady();if(metricsTable)stripCampaignRows(data.data as unknown as CRMLibrary);
     const [auditBase]=await supabaseRequest<{data:CRMLibrary;revision:number}[]>("crm_libraries",{query:{owner_id:`eq.${user.userId}`,select:"data,revision",limit:"1"}});
-    {const previous=auditBase;Object.assign(data.data,{integrationRuns:previous?.data.integrationRuns,aiApprovalPolicy:previous?.data.aiApprovalPolicy,auditEvents:previous?.data.auditEvents??[],tenantProfile:previous?.data.tenantProfile??(previous?undefined:emptyCRMLibrary({id:user.userId,email:user.email}).tenantProfile),tenantMeter:previous?.data.tenantMeter,staffInvites:previous?.data.staffInvites,workspaceApiKeys:previous?.data.workspaceApiKeys,credentialVault:previous?.data.credentialVault,aiVisibility:previous?.data.aiVisibility,socialStudio:previous?.data.socialStudio,calendarLinks:previous?.data.calendarLinks,socialConnections:previous?.data.socialConnections,socialPending:previous?.data.socialPending,indiaCommerce:previous?.data.indiaCommerce});data.data.notificationPrefs??=previous?.data.notificationPrefs;data.data.readNotificationIds??=previous?.data.readNotificationIds;data.data.clientReporting=previous?.data.clientReporting;data.data.creativeReviews=previous?.data.creativeReviews;const existingStaff=new Map((previous?.data.team??[]).map(member=>[member.id,member]));
+    {const previous=auditBase;Object.assign(data.data,{integrationRuns:previous?.data.integrationRuns,aiApprovalPolicy:previous?.data.aiApprovalPolicy,auditEvents:previous?.data.auditEvents??[],tenantProfile:previous?.data.tenantProfile??(previous?undefined:emptyCRMLibrary({id:user.userId,email:user.email}).tenantProfile),tenantMeter:previous?.data.tenantMeter,staffInvites:previous?.data.staffInvites,workspaceApiKeys:previous?.data.workspaceApiKeys,credentialVault:previous?.data.credentialVault,aiVisibility:previous?.data.aiVisibility,socialStudio:previous?.data.socialStudio,calendarLinks:previous?.data.calendarLinks,googleAdsLink:previous?.data.googleAdsLink,metaAdsLinks:previous?.data.metaAdsLinks,socialConnections:previous?.data.socialConnections,socialPending:previous?.data.socialPending,indiaCommerce:previous?.data.indiaCommerce});data.data.notificationPrefs??=previous?.data.notificationPrefs;data.data.readNotificationIds??=previous?.data.readNotificationIds;data.data.clientReporting=previous?.data.clientReporting;data.data.creativeReviews=previous?.data.creativeReviews;const existingStaff=new Map((previous?.data.team??[]).map(member=>[member.id,member]));
     const invited=new Set(previous?.data.staffInvites?.map(invite=>invite.memberId)??[]);
     for(const old of existingStaff.values()){
       if(!old.staffAuthId&&!invited.has(old.id))continue;

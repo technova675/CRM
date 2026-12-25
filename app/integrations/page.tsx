@@ -8,6 +8,8 @@ import { ArchitecturePanel } from "@/components/integrations/ArchitecturePanel";
 import { ApiKeysCard } from "@/components/integrations/ApiKeysCard";
 import { useCRM, useMe } from "@/lib/store";
 import { can } from "@/lib/permissions";
+import { useGoogleAdsStatus } from "@/components/performance/GoogleAdsConnect";
+import { useMetaAdsStatus } from "@/components/performance/MetaAdsConnect";
 import { COMING_SOON_PLATFORMS, MEDIA_PLATFORMS } from "@/lib/domain/performance";
 import type { IntegrationRun, SyncPlatform } from "@/lib/domain/integrationRuns";
 import { flushCRMChanges, refreshCRMChanges } from "@/lib/crmSync";
@@ -27,6 +29,13 @@ function IntegrationsInner() {
   const router = useRouter();
   const params = useSearchParams();
   const me = useMe();
+  const gads = useGoogleAdsStatus(), metaAds = useMetaAdsStatus();
+  const metaLinks = Object.values(metaAds.status?.links ?? {});
+  /** Google Ads and Meta Ads sign in on their own, outside the media connector. */
+  const own:Record<string,{configured?:boolean;connected:boolean;lastSyncAt?:string;href:string}> = {
+    "Google Ads":{configured:gads.status?.configured,connected:!!gads.status?.link,lastSyncAt:gads.status?.link?.lastSyncAt,href:"/performance?google_ads=manage"},
+    "Meta Ads":{configured:metaAds.status?.configured,connected:metaLinks.length>0,lastSyncAt:metaLinks.map(l=>l.lastSyncAt).filter((at):at is string=>!!at).sort().at(-1),href:"/performance?meta_ads=manage"},
+  };
   const campaigns = useCRM(state=>state.campaigns);
   const catalog = useCRM(state=>state.integrations);
   const writable = me.role !== "client" && can(me.role,"integrations","write");
@@ -92,9 +101,9 @@ function IntegrationsInner() {
   const ordered = [...runs].sort((a,b)=>b.startedAt.localeCompare(a.startedAt));
   return (
     <div>
-      <PageHeader title="Integrations" description="Authorize supported platforms, verify their status, and review or retry campaign syncs." actions={<Button className="min-h-11" loading={checking} onClick={()=>void refresh()} icon={<RefreshCw className="size-4"/>}>Refresh status</Button>} />
+      <PageHeader title="Integrations" description="Authorize supported platforms, verify their status, and review or retry campaign syncs." actions={<Button className="min-h-11" loading={checking} onClick={()=>{void refresh();void gads.reload();void metaAds.reload();}} icon={<RefreshCw className="size-4"/>}>Refresh status</Button>} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label="Connected platforms" value={status ? new Set(connected.map(item=>item.platform)).size : "—"} icon={<Plug className="size-4"/>} />
+        <Stat label="Connected platforms" value={status ? new Set([...connected.map(item=>item.platform),...Object.keys(own).filter(name=>own[name].connected)]).size : "—"} icon={<Plug className="size-4"/>} />
         <Stat label="Successful syncs" value={runs.filter(run=>run.status==="Succeeded").length} tone="success" />
         <Stat label="Failed attempts" value={runs.filter(run=>run.status==="Failed").length} tone="danger" />
       </div>
@@ -106,19 +115,21 @@ function IntegrationsInner() {
       {error&&<p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
       {tab==="connectors"&&<div className="space-y-4">
         {statusError&&<p role="alert" className="text-sm text-danger">{statusError}</p>}
-        {status&&!status.configured&&<Card className="p-4 text-sm text-fg-2">Live connections to ad platforms are not switched on for this workspace yet. Until then, enter daily results on each campaign in <a className="text-accent-text underline" href="/campaigns">Campaigns</a>. Meta Ads and Google Ads live sync is coming soon.</Card>}
+        {status&&!status.configured&&<Card className="p-4 text-sm text-fg-2">Live connections to ad platforms are not switched on for this workspace yet. Until then, enter daily results on each campaign in <a className="text-accent-text underline" href="/campaigns">Campaigns</a>. Google Ads and Meta Ads connect separately with a sign-in, below.</Card>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {MEDIA_PLATFORMS.map(name=>{
             const connections = status?.connections.filter(item=>item.platform===name) ?? [];
             const active = connections.filter(item=>item.connected);
+            const direct = active.length ? undefined : own[name];
             const authorize = connections.find(item=>item.connectUrl)?.connectUrl;
             const lastSync = ordered.find(run=>run.platform===name&&run.status==="Succeeded")?.finishedAt;
             const verified = active.map(item=>item.lastSyncAt).filter((at):at is string=>!!at).sort().at(-1);
             const last = [lastSync,verified].filter((at):at is string=>!!at).sort().at(-1);
             return <Card key={name} className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{name}</h2><Badge tone={active.length?"success":"neutral"}>{active.length?"Connected":COMING_SOON_PLATFORMS.includes(name)?"Coming soon":!status?"Unverified":status.configured?"Not authorized":"Setup required"}</Badge></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{name}</h2><Badge tone={active.length||direct?.connected?"success":"neutral"}>{active.length?"Connected":direct?direct.connected?"Connected":direct.configured===false?"Setup required":direct.configured?"Not connected":"Unverified":COMING_SOON_PLATFORMS.includes(name)?"Coming soon":!status?"Unverified":status.configured?"Not authorized":"Setup required"}</Badge></div>
               {active.length>0&&<p className="break-words text-sm text-fg-2">{active.map(item=>item.accountLabel).join(" · ")}</p>}
-              <p className="text-xs text-fg-3">Last successful sync {last?fmtDateTime(last):"—"}</p>
+              <p className="text-xs text-fg-3">Last successful sync {direct?.lastSyncAt?fmtDateTime(direct.lastSyncAt):last?fmtDateTime(last):"—"}</p>
+              {direct&&writable&&<Button href={direct.href} className="min-h-11">{direct.connected?"Manage and sync":`Connect ${name}`}</Button>}
               {authorize&&writable&&!COMING_SOON_PLATFORMS.includes(name)&&<Button href={authorize} external className="min-h-11" icon={<ExternalLink className="size-4"/>}>{active.length?"Authorize another account":"Connect platform"}</Button>}
             </Card>;
           })}

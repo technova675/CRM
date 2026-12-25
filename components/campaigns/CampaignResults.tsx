@@ -11,8 +11,7 @@ import {toast} from "@/components/shell/toast";
 
 const METRICS=[["spend","Spend (₹)"],["impressions","Impressions"],["reach","Reach"],["clicks","Clicks"],["leads","Leads"],["conversions","Conversions"],["revenue","Revenue (₹)"]] as const;
 type MetricKey=typeof METRICS[number][0];
-// Live sync is planned for these platforms; until then results are entered here.
-const LIVE=[{name:"Meta Ads",logo:"/integrations/meta.svg"},{name:"Google Ads",logo:"/integrations/google-ads.png"}];
+const LIVE=[{name:"Google Ads",logo:"/integrations/google-ads.png",href:"/performance?google_ads=manage"},{name:"Meta Ads",logo:"/integrations/meta.svg",href:"/performance?meta_ads=manage"}];
 
 async function send(body:object){
   await flushCRMChanges();
@@ -24,7 +23,7 @@ async function send(body:object){
 const yesterday=()=>new Date(Date.now()-86400000).toISOString().slice(0,10);
 const show=(v:number|null,money=false)=>v===null?"—":money?compactMoney(v):v.toLocaleString("en-IN");
 
-/** Results data for one campaign: live platform sync (coming soon), entering a day by hand, and the recorded days. */
+/** Results data for one campaign: live platform sync (Google Ads and Meta Ads), entering a day by hand, and the recorded days. */
 export function CampaignResults({campaign:c,writable}:{campaign:Campaign;writable:boolean}){
   const [entry,setEntry]=useState<MediaMetricRow|"new"|null>(null),[busy,setBusy]=useState("");
   const rows=useMemo(()=>[...(c.performanceRows??[])].sort((a,b)=>b.date.localeCompare(a.date)||a.platform.localeCompare(b.platform)),[c.performanceRows]);
@@ -38,7 +37,7 @@ export function CampaignResults({campaign:c,writable}:{campaign:Campaign;writabl
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       {LIVE.map(p=><div key={p.name} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2.5">
         <span className="flex items-center gap-2.5 text-sm"><Image src={p.logo} alt="" width={22} height={22} className="size-[22px] object-contain" unoptimized={p.logo.endsWith(".svg")}/>{p.name} live sync</span>
-        <Badge>Coming soon</Badge>
+        {p.href?writable&&<Button size="sm" href={p.href}>Connect or sync</Button>:<Badge>Coming soon</Badge>}
       </div>)}
     </div>
     {rows.length?<div className="mt-4 overflow-x-auto rounded-lg border border-border">

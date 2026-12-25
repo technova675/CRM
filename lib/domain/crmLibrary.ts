@@ -9,6 +9,10 @@ export interface CRMLibrary extends OnboardingLibrary {
   socialStudio?: import("./socialStudio").SocialStudioState;
   /** External calendar connection per login; holds sealed credentials, so it never leaves the server. */
   calendarLinks?: Record<string, import("./calendar").CalendarLink>;
+  /** Server-owned: the workspace's Google Ads sign-in (sealed refresh token) and campaign mapping. */
+  googleAdsLink?: import("../googleAdsServer").GoogleAdsLink;
+  /** Server-owned: each client's Meta Ads connection (sealed token) and campaign mapping. */
+  metaAdsLinks?: Record<string, import("../metaAdsServer").MetaAdsLink>;
   /** Server-owned: connected social accounts per client and network, tokens sealed. */
   socialConnections?: Record<string, import("../social/connections").StoredConnection>;
   /** Server-owned: a Meta sign-in waiting for the team to pick which Facebook Page to use. */

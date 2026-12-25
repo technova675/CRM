@@ -4,12 +4,14 @@ import { ExternalLink, FileSpreadsheet, KeyRound, ListChecks, Timer } from "luci
 import { Badge, Button, Modal } from "@/components/ui";
 import { PLATFORM_SETUP } from "@/lib/domain/platformSetup";
 import { PlatformLogo } from "./PlatformLogo";
+import { GoogleAdsConnect } from "./GoogleAdsConnect";
+import { MetaAdsConnect } from "./MetaAdsConnect";
 
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return <section className="space-y-2"><h3 className="flex items-center gap-2 text-sm font-semibold">{icon}{title}</h3>{children}</section>;
 }
 
-export function PlatformSetupModal({ platform, onClose, onImport }: { platform: string | null; onClose: () => void; onImport?: () => void }) {
+export function PlatformSetupModal({ platform, onClose, onImport, onSynced, clientId }: { platform: string | null; onClose: () => void; onImport?: () => void; onSynced?: (message: string) => void; clientId?: string }) {
   const setup = platform ? PLATFORM_SETUP[platform] : undefined;
   if (!platform || !setup) return null;
   return <Modal open size="lg" onClose={onClose}
@@ -17,10 +19,10 @@ export function PlatformSetupModal({ platform, onClose, onImport }: { platform: 
     subtitle={setup.summary}
     footer={<>{onImport && <Button icon={<FileSpreadsheet className="size-4" />} onClick={() => { onClose(); onImport(); }}>Import a CSV instead</Button>}<Button variant="primary" onClick={onClose}>Got it</Button></>}>
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2 p-3 text-sm">
+      {platform === "Google Ads" ? <GoogleAdsConnect onSynced={onSynced} /> : platform === "Meta Ads" ? <MetaAdsConnect initialClientId={clientId} onSynced={onSynced} /> : <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2 p-3 text-sm">
         <Badge tone={setup.live ? "success" : "info"}>{setup.live ? "Live sync available" : "Live sync coming soon"}</Badge>
         <span className="text-fg-2">{setup.live ? "Follow the steps below, then paste the details to connect." : "Until live sync is ready, import a CSV export. Gather the details below now so connecting later takes a minute."}</span>
-      </div>
+      </div>}
 
       <Section icon={<ListChecks className="size-4 text-accent-text" aria-hidden="true" />} title="What you need">
         <ul className="list-disc space-y-1 pl-5 text-sm text-fg-2">{setup.needs.map((need) => <li key={need}>{need}</li>)}</ul>

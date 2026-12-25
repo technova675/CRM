@@ -26,6 +26,8 @@ export function createBackup(owner:string,workspace:string,data:CRMLibrary){
   delete snapshot.workspaceApiKeys;
   delete snapshot.credentialVault;
   delete snapshot.calendarLinks;
+  delete snapshot.googleAdsLink;
+  delete snapshot.metaAdsLinks;
   delete snapshot.socialConnections;
   delete snapshot.socialPending;
   for(const member of snapshot.team)delete member.staffAuthId;

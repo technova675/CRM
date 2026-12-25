@@ -2,7 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { resilientFetch } from "../lib/auth/resilientFetch.ts";
 
-export async function createTestAccount() {
+/** New accounts only get the Dashboard until an admin grants tools, so tests ask for every tool unless told otherwise. */
+export async function createTestAccount(tools = "all") {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error("Supabase server configuration is required for auth verification.");
@@ -10,7 +11,7 @@ export async function createTestAccount() {
   const email = `report-verification-${crypto.randomUUID()}@example.com`;
   const password = randomBytes(32).toString("base64url");
   // Confirmed disposable account; no email is sent and credentials are never logged or saved.
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { adbibe_tools: tools } });
   if (error || !data.user) throw new Error(`Could not create verification account (${error?.code ?? "unknown"}).`);
   return { id: data.user.id, email, password, async remove() {
     const result = await admin.auth.admin.deleteUser(data.user.id);
