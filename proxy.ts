@@ -31,6 +31,8 @@ export async function proxy(req: NextRequest) {
     const { data, error } = await client.auth.getClaims();
     if (error?.name === "AuthRetryableFetchError") return NextResponse.json({ error: "Authentication is temporarily unavailable. Please retry." }, { status: 503 });
     if (error || !data?.claims?.sub || data.claims.role !== "authenticated") {
+      // Signed-out visitors, including Google's and Meta's app reviewers, get the public home page.
+      if (path === "/") return response;
       const denied = path.startsWith("/api/")
         ? NextResponse.json({ error: "Sign in to continue.", code: "auth_required" }, { status: 401 })
         : NextResponse.redirect(new URL(path === "/admin" || path.startsWith("/admin/") ? "/admin/login" : `/login?next=${encodeURIComponent(path + req.nextUrl.search)}`, requestOrigin(req)));
@@ -39,6 +41,12 @@ export async function proxy(req: NextRequest) {
       return denied;
     }
     const staff=staffOwner(data.claims.app_metadata);
+    if (path === "/") {
+      const home = NextResponse.redirect(new URL(staff ? "/staff" : "/dashboard", requestOrigin(req)));
+      response.cookies.getAll().forEach((cookie) => home.cookies.set(cookie));
+      home.headers.set("Cache-Control", "private, no-store");
+      return home;
+    }
     const staffPage=path==="/staff";
     const staffApi=path==="/api/staff/workspace";
     // Every signed-in session sends a presence heartbeat; staff are blocked from it otherwise and always show as offline.

@@ -24,8 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
   const joinPage=path==="/staff/join";
   const staffPage=path==="/staff";
-  // Privacy policy and terms are readable without an account, outside the app shell.
-  const publicPage=path==="/privacy"||path==="/terms";
+  // The home page, privacy policy and terms are readable without an account, outside the app shell.
+  const publicPage=path==="/"||path==="/privacy"||path==="/terms";
   // The platform admin area has its own sign-in page and layout, outside the workspace shell.
   const adminPage=path==="/admin"||path.startsWith("/admin/");
   const [user, setUser] = useState<Account | null>(null);
