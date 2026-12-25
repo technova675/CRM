@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export const LEGAL_CONTACT = "hello@adbibe.com";
-export const LEGAL_UPDATED = "13 December 2026";
+export const LEGAL_UPDATED = "25 December 2026";
 
 // Public, signed-out pages (privacy policy, terms). They render outside the app shell so anyone,
 // including Google's OAuth reviewers, can read them without an account.

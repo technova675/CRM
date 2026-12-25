@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Adbibe">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse"><stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#g)"/>
+  <path d="M237.9 827.1Q333.1 508.8 512.7 160.4Q655.0 486.1 702.3 782.8M368 515Q571.8 470.1 588.0 460.1" fill="none" stroke="#fff" stroke-width="86.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

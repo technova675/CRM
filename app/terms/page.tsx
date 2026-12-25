@@ -19,12 +19,18 @@ export default function TermsPage() {
       <li>break the law, or send spam or messages people have not agreed to receive;</li>
       <li>upload malware, or content that infringes others’ rights;</li>
       <li>try to access other workspaces or bypass security or usage limits;</li>
-      <li>use connected platforms (such as Google or social networks) in breach of their own terms.</li>
+      <li>use connected platforms (such as Google, Facebook, Instagram or Threads) in breach of their own terms.</li>
     </ul></section>
 
     <section><h2>4. AI features</h2><p>Some features produce drafts using AI. AI output can be wrong or incomplete, so review it before you rely on it or send it to anyone. You are responsible for what you approve and send.</p></section>
 
-    <section><h2>5. Connected services</h2><p>When you connect a third-party service, your use of it is also governed by that service’s terms. We are not responsible for third-party services, and features that depend on them may change if those services change.</p></section>
+    <section><h2>5. Connected services</h2><p>When you connect a third-party service, your use of it is also governed by that service’s terms. We are not responsible for third-party services, and features that depend on them may change if those services change.</p><ul>
+      <li>Connect only accounts, Pages and ad accounts that you own or have permission to manage.</li>
+      <li>You authorise us to publish the posts that you approve or schedule to the accounts you choose. You are responsible for that content, including having the rights to its images, video and music.</li>
+      <li>A platform may delay, reject, limit or remove a post, or restrict an account. We cannot guarantee that a post is published or how it performs.</li>
+      <li>Advertising costs are charged by the ad platform and are your responsibility.</li>
+      <li>You can disconnect an account at any time. Posts already published stay on the platform until you delete them there.</li>
+    </ul><p className="mt-3">Adbibe OS is not affiliated with or endorsed by Meta, Google or any other connected platform.</p></section>
 
     <section><h2>6. Availability and changes</h2><p>We work to keep Adbibe OS available and secure, but it is provided “as is” and may occasionally be interrupted. We may add, change or remove features. We will give reasonable notice before changes that significantly reduce what you can do.</p></section>
 
