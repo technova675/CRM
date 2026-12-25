@@ -9,7 +9,8 @@ import { canUseTool, toolForPath } from "@/lib/domain/toolAccess";
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   // Legal pages are public: Google's OAuth review and signed-out visitors must be able to read them.
-  if (path === "/privacy" || path === "/terms" || path === "/admin/login" || path === "/staff/join" || path === "/api/staff/join" || path === "/api/workspace/summary" || path === "/login" || path.startsWith("/auth/") || path === "/api/auth" || path === "/api/outreach/webhook" || path === "/api/automations/tick" || path === "/api/automations/cron") return NextResponse.next();
+  // The google….html file proves site ownership to Google Search Console, which re-checks it; keep it in place.
+  if (path === "/google48166dd5cc72865a.html" || path === "/privacy" || path === "/terms" || path === "/admin/login" || path === "/staff/join" || path === "/api/staff/join" || path === "/api/workspace/summary" || path === "/login" || path.startsWith("/auth/") || path === "/api/auth" || path === "/api/outreach/webhook" || path === "/api/automations/tick" || path === "/api/automations/cron") return NextResponse.next();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return new NextResponse("Supabase authentication is not configured.", { status: 503 });
